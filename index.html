@@ -60,6 +60,15 @@ main{flex:1}.side{flex:1;display:none}
 .app[data-view="chats"] nav,.app[data-view="settings"] aside{display:flex}
 .app[data-view="chats"] main,.app[data-view="settings"] main{display:none}
 .rise:nth-child(2n){display:none}}
+.over{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;color:#fff}
+.over[hidden]{display:none}
+#boot{background:linear-gradient(#05479e,#1d8fe0 55%,#9fdc4f);font-size:20px}
+#boot strong{font-size:52px;text-shadow:3px 3px 0 #001440}
+#boot .btn{text-align:center;font-size:20px}
+#bsod{background:#0000aa;font-family:monospace;font-size:18px;line-height:1.6;cursor:pointer;overflow:auto}
+#bsod b{background:#c0c0c0;color:#0000aa;padding:2px 12px}
+#bsod p{max-width:640px;margin:0;overflow-wrap:anywhere}
+.copy{font:inherit;font-size:13px;margin-top:8px;border:1px solid #1b5c8f;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -107,9 +116,10 @@ main{flex:1}.side{flex:1;display:none}
 <aside class="side">
 <section class="win"><div class="bar"><span>Настройки</span></div>
 <div class="pad">
-<label>Модель<select class="in" id="model"><option value="gemini-3.8-flash">Gemini 3.8 Flash</option><option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option></select></label>
+<label>Модель<select class="in" id="model"><option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option><option value="gemini-3.8-flash">Gemini 3.8 Flash</option></select></label>
 <label>Характер бота<select class="in" id="persona"><option value="friendly">Дружелюбный</option><option value="business">Деловой</option><option value="joker">Шутник</option></select></label>
 <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="fx" checked style="width:20px;height:20px">Пиксельная рябь</label>
+<label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="sound" checked style="width:20px;height:20px">Звуки</label>
 </div></section>
 <section class="win"><div class="bar"><span>Подсказки</span></div>
 <div class="pad"><button class="btn" data-idea="Придумай игру">Придумай игру</button><button class="btn" data-idea="Объясни простыми словами, как работает интернет">Объясни просто</button><button class="btn" data-idea="Помоги составить план дня">Составь план дня</button></div>
@@ -120,6 +130,8 @@ main{flex:1}.side{flex:1;display:none}
 <div class="bubbles" aria-hidden="true"><div class="rise" style="left: 3%; width: 90px; height: 90px; animation-duration: 15s; animation-delay: -2s; --y: 70%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 17%; width: 46px; height: 46px; animation-duration: 11s; animation-delay: -7s; --y: 40%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 29%; width: 70px; height: 70px; animation-duration: 18s; animation-delay: -13s; --y: 12%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 42%; width: 34px; height: 34px; animation-duration: 9s; animation-delay: -3s; --y: 82%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 55%; width: 110px; height: 110px; animation-duration: 21s; animation-delay: -9s; --y: 55%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 68%; width: 52px; height: 52px; animation-duration: 12s; animation-delay: -1s; --y: 25%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 79%; width: 84px; height: 84px; animation-duration: 16s; animation-delay: -11s; --y: 68%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 90%; width: 60px; height: 60px; animation-duration: 13s; animation-delay: -5s; --y: 8%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 95%; width: 38px; height: 38px; animation-duration: 10s; animation-delay: -8s; --y: 45%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 36%; width: 58px; height: 58px; animation-duration: 14s; animation-delay: -10s; --y: 30%"><div class="bub" style="animation-delay: -1s"></div></div></div>
 <div class="fx"></div><div class="glint"></div>
 </div>
+<div class="over" id="boot"><strong>Chatbot 99</strong><span>Система готова к запуску</span><button class="btn go" id="start">Включить</button></div>
+<div class="over" id="bsod" role="alertdialog" aria-label="Ошибка" tabindex="-1" hidden><b>Chatbot 99</b><p>Произошла критическая ошибка. Твой текст не потерялся.</p><p id="bsod-text"></p><p>Нажми любую клавишу или коснись экрана, чтобы продолжить_</p></div>
 <script src="app.js"></script>
 </body>
 </html>
