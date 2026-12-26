@@ -7,6 +7,12 @@ let chats = load('chatbot-99s', []);
 let current;
 let trash = load('chatbot-99-trash', []);
 let picture = null;
+let tokens = load('chatbot-99-tokens', 30);
+function addTokens(n) {
+  tokens = Math.max(0, tokens + n);
+  save('chatbot-99-tokens', tokens);
+  $('tokens').textContent = 'Токены: ' + tokens;
+}
 let busy = false;
 
 function newChat() {
@@ -48,7 +54,8 @@ const sounds = {
 };
 
 let crashedAt = 0;
-function crash(message) {
+function crash(message, head = 'Произошла критическая ошибка. Твой текст не потерялся.') {
+  $('bsod-head').textContent = head;
   $('bsod-text').textContent = message;
   $('bsod').hidden = false;
   $('bsod').focus();
@@ -65,6 +72,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('bsod').hidden && !e.repeat) { e.preventDefault(); recover(); }
 }, true);
 window.addEventListener('error', (e) => crash(e.message));
+
 window.addEventListener('unhandledrejection', (e) => crash(String(e.reason)));
 $('start').onclick = () => { $('boot').hidden = true; play(sounds.boot); $('input').focus(); };
 $('start').focus();
@@ -147,6 +155,11 @@ async function send(text) {
   const image = picture;
   if (!text && image) text = 'Что на этой картинке?';
   if (!text || busy) return;
+  if (tokens < 1 && text !== '/bsod') {
+    $('status').textContent = 'Токены кончились. Выиграй в «Дурака», чтобы получить ещё';
+    openWindow('durak', ...APPS.durak);
+    return;
+  }
   const chat = current;
   if (!chat.messages.length) chat.title = text.slice(0, 30);
   chat.messages.push(image ? { role: 'user', text, image } : { role: 'user', text });
@@ -178,6 +191,7 @@ async function send(text) {
     }
     if (!res.ok) throw new Error(data.error || 'Ошибка ' + res.status);
     chat.messages.push({ role: 'model', text: data.text });
+    addTokens(-1);
     save('chatbot-99s', chats);
     render();
     play(sounds.answer);
@@ -288,6 +302,7 @@ $('fx').checked = load('aero-fx', true);
 $('fx').onchange = () => { save('aero-fx', $('fx').checked); $('app').classList.toggle('off', !$('fx').checked); };
 $('fx').onchange();
 const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }); };
+addTokens(0);
 tick();
 setInterval(tick, 10000);
 newChat();
