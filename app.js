@@ -1,9 +1,12 @@
 const $ = (id) => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Картинки не сохраняются в браузере, чтобы не переполнить память.
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (key, value) => (key === 'image' ? undefined : value))); } catch {} };
 
 let chats = load('chatbot-99s', []);
 let current;
+let trash = load('chatbot-99-trash', []);
+let picture = null;
 let busy = false;
 
 function newChat() {
@@ -83,7 +86,7 @@ function format(el, text) {
   });
 }
 
-function bubble(role, text, error) {
+function bubble(role, text, error, image) {
   const row = document.createElement('div');
   row.className = 'row' + (role === 'user' ? ' me' : '');
   const box = document.createElement('div');
@@ -93,6 +96,12 @@ function bubble(role, text, error) {
   who.textContent = role === 'user' ? 'Ты' : 'Chatbot 99';
   const body = document.createElement('div');
   body.className = 'txt';
+  if (image) {
+    const img = document.createElement('img');
+    img.src = `data:${image.type};base64,${image.data}`;
+    img.alt = 'Отправленная картинка';
+    body.append(img);
+  }
   format(body, text);
   box.append(who, body);
   if (role === 'model' && !error) {
@@ -121,7 +130,7 @@ function render() {
   $('title').textContent = 'Chatbot 99 — ' + current.title;
   $('log').replaceChildren();
   bubble('model', 'Привет! Я твой помощник. О чём поговорим?');
-  current.messages.forEach((m) => bubble(m.role, m.text));
+  current.messages.forEach((m) => bubble(m.role, m.text, false, m.image));
 }
 
 const show = (view) => { $('app').dataset.view = view; };
@@ -133,11 +142,15 @@ function setBusy(on) {
 }
 
 async function send(text) {
+  listening?.abort();
   text = text.trim();
+  const image = picture;
+  if (!text && image) text = 'Что на этой картинке?';
   if (!text || busy) return;
   const chat = current;
   if (!chat.messages.length) chat.title = text.slice(0, 30);
-  chat.messages.push({ role: 'user', text });
+  chat.messages.push(image ? { role: 'user', text, image } : { role: 'user', text });
+  setPicture(null);
   $('input').value = '';
   show('chat');
   render();
@@ -156,7 +169,7 @@ async function send(text) {
       res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-site-password': encodeURIComponent(password) },
-        body: JSON.stringify({ messages: chat.messages, model: $('model').value, persona: $('persona').value })
+        body: JSON.stringify({ messages: lastImageOnly(chat.messages), model: $('model').value, persona: $('persona').value })
       });
       data = await res.json().catch(() => ({ error: 'Сервер не отвечает (' + res.status + ')' }));
       if (res.status !== 401 || attempt) break;
@@ -173,6 +186,7 @@ async function send(text) {
     render();
     crash(e.message);
     $('input').value = text;
+    setPicture(image);
   } finally {
     setBusy(false);
   }
@@ -186,11 +200,84 @@ document.querySelectorAll('[data-new]').forEach((b) => b.onclick = () => { if (!
 document.querySelectorAll('[data-idea]').forEach((b) => b.onclick = () => send(b.dataset.idea));
 document.querySelectorAll('.tabs [data-view]').forEach((b) => b.onclick = () => show(b.dataset.view));
 $('del').onclick = () => {
-  if (busy || !confirm('Удалить этот чат?')) return;
+  if (busy) return;
+  if (current.messages.length) {
+    trash = [current, ...trash].slice(0, 20);
+    save('chatbot-99-trash', trash);
+  }
   chats = chats.filter((c) => c !== current);
   save('chatbot-99s', chats);
   chats.length ? (current = chats[0], render()) : newChat();
 };
+function restoreChat(chat) {
+  if (busy) return;
+  trash = trash.filter((c) => c !== chat);
+  chats.unshift(chat);
+  current = chat;
+  save('chatbot-99-trash', trash);
+  save('chatbot-99s', chats);
+  render();
+}
+function emptyTrash() {
+  trash = [];
+  save('chatbot-99-trash', trash);
+}
+
+function lastImageOnly(messages) {
+  const last = messages.findLastIndex((m) => m.image);
+  return messages.map(({ role, text, image }, i) => (i === last ? { role, text, image } : { role, text }));
+}
+
+function setPicture(image) {
+  picture = image;
+  $('preview').hidden = !image;
+  if (image) $('thumb').src = `data:${image.type};base64,${image.data}`;
+}
+$('pick').onclick = () => $('file').click();
+$('unpick').onclick = () => setPicture(null);
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  try {
+    // Уменьшаем картинку, чтобы она быстро отправлялась.
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    setPicture({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.85).split(',')[1] });
+  } catch {
+    crash('Не удалось открыть картинку. Попробуй JPG или PNG.');
+  }
+};
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let listening = null;
+if (!Recognition) $('mic').hidden = true;
+$('mic').onclick = () => {
+  if (listening) return listening.stop();
+  const rec = new Recognition();
+  const before = $('input').value;
+  rec.lang = 'ru-RU';
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    $('input').value = (before + ' ' + [...e.results].map((r) => r[0].transcript).join('')).trim();
+  };
+  rec.onerror = (e) => {
+    $('status').textContent = e.error === 'not-allowed' ? 'Разреши доступ к микрофону' : 'Не расслышал, попробуй ещё раз';
+  };
+  rec.onend = () => { listening = null; $('mic').classList.remove('on'); $('mic').textContent = 'Голос'; };
+  listening = rec;
+  $('mic').classList.add('on');
+  $('mic').textContent = 'Стоп';
+  rec.start();
+};
+
 for (const id of ['model', 'persona']) {
   $(id).value = load('aero-' + id, $(id).value);
   $(id).onchange = () => save('aero-' + id, $(id).value);
