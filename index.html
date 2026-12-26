@@ -69,6 +69,45 @@ main{flex:1}.side{flex:1;display:none}
 #bsod b{background:#c0c0c0;color:#0000aa;padding:2px 12px}
 #bsod p{max-width:640px;margin:0;overflow-wrap:anywhere}
 .copy{font:inherit;font-size:13px;margin-top:8px;border:1px solid #1b5c8f;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer}
+.desk{grid-template-columns:92px 210px minmax(0,1fr) 220px;gap:22px;padding:24px}
+.icons{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto}
+.icon{font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px dashed transparent;border-radius:10px;color:#fff;text-shadow:1px 1px 0 #001440,0 0 4px #001440;padding:6px 2px;cursor:pointer;flex:none}
+.icon:hover,.icon:focus-visible{background:rgba(10,36,106,.45);border-color:#fff}
+#menu{position:absolute;left:4px;bottom:54px;width:230px;z-index:5;max-height:calc(100% - 70px);overflow:auto}
+#menu[hidden],#preview[hidden]{display:none}
+#windows{position:absolute;inset:0;pointer-events:none;z-index:1}
+.appwin{position:absolute;pointer-events:auto;max-width:100%;max-height:calc(100% - 100px)}
+.drag{cursor:move;touch-action:none}
+button.cap{padding:0;cursor:pointer;width:28px;height:28px;font-size:18px}
+.appbody{padding:10px;display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0}
+.info{padding:14px;line-height:1.8}
+.binrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.binrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.lcd{background:#0b1d33;color:#8effa0;border:2px solid;border-color:#55606e #fff #fff #55606e;border-radius:10px;padding:8px 12px;text-align:center;white-space:pre}
+.mines{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
+.cell{font:700 18px 'Pixelify Sans',monospace;aspect-ratio:1;padding:0;border-radius:6px;border:2px solid;border-color:#fff #1668b8 #1668b8 #fff;background:linear-gradient(#e6f8ff,#7ccdf2);color:#c01818;cursor:pointer}
+.cell.open{background:#f4fbff;border:1px solid #b4cfe0;color:#0a246a}
+.cell.n2{color:#1c6b12}.cell.n3{color:#c01818}.cell.boom{background:#ff9d8c;color:#111}
+canvas{width:100%;height:auto;image-rendering:pixelated;touch-action:none;cursor:pointer;flex:none}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border:4px solid #0a246a;border-radius:8px;overflow:hidden;flex:none}
+.sq{aspect-ratio:1;border:0;padding:0;background:#e6f8ff;font-size:34px;line-height:1;cursor:pointer;font-family:serif}
+.sq.dark{background:#4aa9dc}.sq.sel{background:#ffe766}
+.sq.target{box-shadow:inset 0 0 0 4px #5cb81c}
+.pw{color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000}.pb{color:#10131a}
+#preview{display:flex;align-items:center;gap:10px;padding:6px 8px 0}
+#preview img{height:56px;border-radius:8px;border:2px solid #1668b8}
+.msg img{display:block;max-width:100%;max-height:220px;border-radius:10px;margin:6px 0}
+#mic.on{background:#ff8a7a}
+#boot,#bsod{z-index:10000}
+@media (max-width:860px){
+.desk{padding:8px;gap:8px}
+.icons{flex-direction:row;justify-content:space-between;gap:2px;overflow:visible;flex:none}
+.icon{font-size:11px;flex:1;min-width:0}
+.icon svg{width:30px;height:30px}
+form{flex-wrap:wrap}textarea{flex-basis:100%;order:-1}#send{margin-left:auto}
+.appwin{left:6px!important;top:6px!important;width:calc(100% - 12px)!important;max-height:calc(100% - 66px)}
+.sq{font-size:min(8vw,34px)}}
 </style>
 </head>
 <body>
@@ -103,6 +142,7 @@ main{flex:1}.side{flex:1;display:none}
 <div class="app" id="app" data-view="chat">
 <div class="tabs"><button class="btn" data-view="chats">Чаты</button><button class="btn" data-view="chat">Разговор</button><button class="btn" data-view="settings">Настройки</button></div>
 <div class="desk">
+<div class="icons"><button class="icon" data-app="computer"><svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="14" height="10" fill="#d4d0c8"/><rect x="3" y="3" width="10" height="6" fill="#1668b8"/><rect x="6" y="11" width="4" height="2" fill="#808080"/><rect x="3" y="13" width="10" height="2" fill="#d4d0c8"/></svg><span>Мой компьютер</span></button><button class="icon" data-app="bin"><svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="12" height="2" fill="#e8f4ff"/><rect x="3" y="4" width="10" height="11" fill="#b9d9ee"/><rect x="5" y="6" width="1" height="7" fill="#3a6f95"/><rect x="8" y="6" width="1" height="7" fill="#3a6f95"/><rect x="11" y="6" width="1" height="7" fill="#3a6f95"/></svg><span>Корзина</span></button><button class="icon" data-app="mines"><svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="4" width="8" height="8" fill="#111"/><rect x="7" y="1" width="2" height="14" fill="#111"/><rect x="1" y="7" width="14" height="2" fill="#111"/><rect x="5" y="5" width="2" height="2" fill="#fff"/></svg><span>Сапёр</span></button><button class="icon" data-app="runner"><svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="1" width="10" height="9" fill="#d4d0c8"/><rect x="5" y="3" width="6" height="5" fill="#0a246a"/><rect x="6" y="4" width="1" height="1" fill="#8edb3c"/><rect x="9" y="4" width="1" height="1" fill="#8edb3c"/><rect x="4" y="10" width="2" height="5" fill="#333"/><rect x="10" y="10" width="2" height="3" fill="#333"/></svg><span>Бегун</span></button><button class="icon" data-app="chess"><svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="2" fill="#fff"/><rect x="7" y="0" width="2" height="5" fill="#fff"/><rect x="5" y="5" width="6" height="3" fill="#fff"/><rect x="6" y="8" width="4" height="4" fill="#fff"/><rect x="3" y="12" width="10" height="3" fill="#fff"/></svg><span>Шахматы</span></button></div>
 <nav class="side" aria-label="Чаты"><section class="win">
 <div class="bar"><span>Мои чаты</span></div>
 <div class="pad"><button class="btn go" data-new>+ Новый чат</button><div class="in chats" id="chats"></div><button class="btn" id="del">Удалить этот чат</button></div>
@@ -110,7 +150,8 @@ main{flex:1}.side{flex:1;display:none}
 <main class="win">
 <div class="bar"><span id="title">Chatbot 99</span><span style="display:flex;gap:3px" aria-hidden="true"><span class="cap">_</span><span class="cap">□</span><span class="cap">×</span></span></div>
 <div class="in" id="log" aria-live="polite"></div>
-<form id="form"><textarea class="in" id="input" aria-label="Сообщение" placeholder="Напиши сообщение..." maxlength="8000"></textarea><button class="btn go" id="send">Отправить</button></form>
+<div id="preview" hidden><img id="thumb" alt="Выбранная картинка"><button class="btn" type="button" id="unpick">Убрать</button></div>
+<form id="form"><input type="file" id="file" accept="image/*" hidden><button class="btn" type="button" id="pick" aria-label="Прикрепить картинку" title="Картинка">Фото</button><button class="btn" type="button" id="mic" aria-label="Голосовой ввод" title="Голосовой ввод">Голос</button><textarea class="in" id="input" aria-label="Сообщение" placeholder="Напиши сообщение..." maxlength="8000"></textarea><button class="btn go" id="send">Отправить</button></form>
 <div class="status" id="status">Готов</div>
 </main>
 <aside class="side">
@@ -126,12 +167,16 @@ main{flex:1}.side{flex:1;display:none}
 </section>
 </aside>
 </div>
-<footer class="task"><button class="btn go" data-new>Пуск</button><div style="padding:10px 14px;font-weight:700">Chatbot 99</div><div id="clock" style="margin-left:auto;padding:10px 14px"></div></footer>
+<div class="win" id="menu" hidden><div class="bar"><span>Chatbot 99</span></div><div class="pad"><button class="btn" data-app="computer">Мой компьютер</button><button class="btn" data-app="bin">Корзина</button><button class="btn" data-app="mines">Сапёр</button><button class="btn" data-app="runner">Бегун</button><button class="btn" data-app="chess">Шахматы</button><button class="btn go" data-new>+ Новый чат</button></div></div>
+<div id="windows"></div>
+<footer class="task"><button class="btn go" id="startmenu">Пуск</button><div style="padding:10px 14px;font-weight:700">Chatbot 99</div><div id="clock" style="margin-left:auto;padding:10px 14px"></div></footer>
 <div class="bubbles" aria-hidden="true"><div class="rise" style="left: 3%; width: 90px; height: 90px; animation-duration: 15s; animation-delay: -2s; --y: 70%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 17%; width: 46px; height: 46px; animation-duration: 11s; animation-delay: -7s; --y: 40%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 29%; width: 70px; height: 70px; animation-duration: 18s; animation-delay: -13s; --y: 12%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 42%; width: 34px; height: 34px; animation-duration: 9s; animation-delay: -3s; --y: 82%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 55%; width: 110px; height: 110px; animation-duration: 21s; animation-delay: -9s; --y: 55%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 68%; width: 52px; height: 52px; animation-duration: 12s; animation-delay: -1s; --y: 25%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 79%; width: 84px; height: 84px; animation-duration: 16s; animation-delay: -11s; --y: 68%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 90%; width: 60px; height: 60px; animation-duration: 13s; animation-delay: -5s; --y: 8%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 95%; width: 38px; height: 38px; animation-duration: 10s; animation-delay: -8s; --y: 45%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 36%; width: 58px; height: 58px; animation-duration: 14s; animation-delay: -10s; --y: 30%"><div class="bub" style="animation-delay: -1s"></div></div></div>
 <div class="fx"></div><div class="glint"></div>
 </div>
 <div class="over" id="boot"><strong>Chatbot 99</strong><span>Система готова к запуску</span><button class="btn go" id="start">Включить</button></div>
 <div class="over" id="bsod" role="alertdialog" aria-label="Ошибка" tabindex="-1" hidden><b>Chatbot 99</b><p>Произошла критическая ошибка. Твой текст не потерялся.</p><p id="bsod-text"></p><p>Нажми любую клавишу или коснись экрана, чтобы продолжить_</p></div>
+<script src="chess-engine.js"></script>
 <script src="app.js"></script>
+<script src="apps.js"></script>
 </body>
 </html>
