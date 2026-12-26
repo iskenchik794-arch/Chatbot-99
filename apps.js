@@ -43,6 +43,7 @@ function computer(body) {
       el('div', { textContent: 'Чатов: ' + chats.length }),
       el('div', { textContent: 'Сообщений: ' + messages }),
       el('div', { textContent: 'В корзине: ' + trash.length }),
+      el('div', { textContent: 'Токены: ' + tokens }),
       el('div', { textContent: 'Модель: ' + $('model').selectedOptions[0].text })),
     el('button', { className: 'btn', textContent: 'Сыграть мелодию запуска', onclick: () => play(sounds.boot) }),
     el('button', { className: 'btn', textContent: 'Проверить синий экран', onclick: () => crash('Проверка синего экрана. Всё в порядке :)') })
@@ -149,39 +150,90 @@ function mines(body) {
 }
 
 function runner(body) {
-  const canvas = el('canvas', { width: 600, height: 200, className: 'in', tabIndex: 0, ariaLabel: 'Игра Бегун: пробел или касание для прыжка' });
-  body.append(canvas, el('div', { textContent: 'Пробел, стрелка вверх или касание: прыжок. Перепрыгивай дискеты и окна ошибок.' }));
+  const W = 600, H = 220, ground = 182;
+  const canvas = el('canvas', { width: W, height: H, className: 'in', tabIndex: 0, ariaLabel: 'Игра Бегун: прыжок и пригибание' });
+  const duckButton = el('button', { className: 'btn', textContent: 'Пригнуться (держать)' });
+  const jumpButton = el('button', { className: 'btn go', textContent: 'Прыжок' });
+  body.append(canvas, el('div', { className: 'tools' }, jumpButton, duckButton),
+    el('div', { textContent: 'Пробел или ↑: прыжок. ↓: пригнуться. Кактусы перепрыгивай, под орлами пригибайся.' }));
   const g = canvas.getContext('2d');
-  const ground = 170;
-  let y = 0, speed = 0, things = [], gap = 0, points = 0, state = 'ready', last = 0, step = 0;
+  let y = 0, speed = 0, duck = false, things = [], gap = 0, points = 0, state = 'ready', last = 0, step = 0, run = 0;
   let record = load('chatbot-99-record', 0);
-  const box = (color, x, top, w, h) => { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(top), w, h); };
+  const C = ['#111111', '#444444', '#777777', '#aaaaaa', '#d6d6d6', '#f4f4f4'];
+  const box = (c, x, top, w, h) => { g.fillStyle = C[c]; g.fillRect(Math.round(x), Math.round(top), w, h); };
+  // Пиксельные спрайты: цифра в строке означает оттенок, точка означает пустоту.
+  const sprite = (rows, x, top, size = 3) => rows.forEach((row, j) => [...row].forEach((c, i) => {
+    if (c !== '.') box(+c, x + i * size, top + j * size, size, size);
+  }));
+  const HEAD = ['..11..', '.1111.', '055550', '055050', '055553', '055511', '05550.'];
+  const BODY = ['00.........0000.', '0500......05555.', '055000000005555.', '05555555555555..', '05555000055555..', '05553333305555..', '.0555333355550..', '..05555555550...', '...000000000....'];
+  const LEGS = [['....1.....1.....', '....1.....1.....', '...111....111...'], ['...1.......1....', '..1.........1...', '..111.......111.']];
+  const EAGLE = [
+    ['......00............', '......000...........', '.......000..........', '.......0000.........', '..555...00000.......', '.55055000000000.....', '33555500000000000...', '3..55.0000000000000.', '.......000000..0.0.0'],
+    ['....................', '....................', '....................', '..555...............', '.55055000000000.....', '33555500000000000...', '3..55.0000000000000.', '.......00000...0.0.0', '.......0000.........', '......000...........', '......00............']
+  ];
   function jump() {
-    if (state !== 'run') { state = 'run'; y = 0; speed = 0; things = []; gap = 60; points = 0; return; }
-    if (y === 0) { speed = 11.5; play(sounds.send); }
+    if (state !== 'run') { state = 'run'; y = speed = points = 0; duck = false; things = []; gap = 60; return; }
+    if (y === 0) { duck = false; speed = 11.5; play(sounds.send); }
   }
+  const crouch = (on) => { duck = on; if (on && y > 0) speed = Math.min(speed, -7); };
   canvas.onpointerdown = (e) => { e.preventDefault(); canvas.focus(); jump(); };
+  jumpButton.onpointerdown = (e) => { e.preventDefault(); canvas.focus(); jump(); };
+  duckButton.onpointerdown = (e) => { e.preventDefault(); canvas.focus(); duckButton.setPointerCapture(e.pointerId); crouch(true); };
+  duckButton.onpointerup = duckButton.onpointercancel = () => crouch(false);
   canvas.onkeydown = (e) => {
-    if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
+    if (!['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) return;
     e.preventDefault();
-    if (!e.repeat) jump();
+    if (e.code === 'ArrowDown') crouch(true);
+    else if (!e.repeat) jump();
   };
-  function hero() {
-    const top = ground - 46 - y, leg = y === 0 && state === 'run' && Math.floor(step / 7) % 2;
-    box('#55606e', 40, top, 36, 32); box('#d4d0c8', 42, top + 2, 32, 28);
-    box('#0a246a', 46, top + 6, 24, 18);
-    box('#8edb3c', 51, top + 11, 4, 4); box('#8edb3c', 62, top + 11, 4, 4); box('#8edb3c', 53, top + 18, 11, 2);
-    box('#55606e', 46, top + 32, 6, leg ? 8 : 14); box('#55606e', 64, top + 32, 6, leg ? 14 : 8);
-  }
-  function thing(t) {
-    const top = ground - t.h;
-    if (t.type === 'disk') {
-      box('#0a246a', t.x, top, t.w, t.h); box('#d4d0c8', t.x + 6, top, t.w - 12, 10); box('#fff', t.x + 4, top + t.h - 14, t.w - 8, 12);
-    } else {
-      box('#55606e', t.x, top, t.w, t.h); box('#d4d0c8', t.x + 2, top + 2, t.w - 4, t.h - 4); box('#1668b8', t.x + 3, top + 3, t.w - 6, 8);
-      box('#d23b2a', t.x + t.w / 2 - 5, top + 18, 10, 10);
+  canvas.onkeyup = (e) => { if (e.code === 'ArrowDown') crouch(false); };
+
+  function scenery() {
+    const sky = g.createLinearGradient(0, 0, 0, ground);
+    sky.addColorStop(0, '#bbbbbb'); sky.addColorStop(1, '#f4f4f4');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const circle = (c, x, top, r) => { g.fillStyle = C[c]; g.beginPath(); g.arc(x, top, r, 0, 7); g.fill(); };
+    circle(5, 500, 48, 24); circle(4, 492, 42, 5); circle(4, 508, 56, 7);
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 190 - run * 0.15) % 760 + 760) % 760 - 80, top = 34 + (i % 3) * 18;
+      box(5, x, top, 56, 12); box(5, x + 12, top - 8, 28, 8); box(3, x + 4, top + 12, 48, 3);
+    }
+    // Дальние и ближние горы движутся с разной скоростью.
+    for (const [c, pace, width, height] of [[3, 0.3, 240, 70], [2, 0.6, 170, 40]]) {
+      for (let x = -((run * pace) % width); x < W + width; x += width) {
+        g.fillStyle = C[c]; g.beginPath(); g.moveTo(x - 20, ground); g.lineTo(x + width * 0.45, ground - height); g.lineTo(x + width + 20, ground); g.fill();
+      }
+    }
+    box(4, 0, ground, W, H - ground); box(0, 0, ground, W, 2);
+    for (let i = 0; i < 44; i++) {
+      const x = ((i * 47 - run) % 660 + 660) % 660 - 30;
+      box(i % 3 ? 2 : 1, x, ground + 6 + (i * 13) % 28, 2 + (i % 4) * 3, 2);
     }
   }
+  function cactus(t) {
+    for (let n = 0; n < t.count; n++) {
+      const x = t.x + n * 26, h = t.h - (n % 2) * 8, top = ground - h;
+      box(0, x + 7, top, 12, h); box(2, x + 9, top + 2, 4, h - 2);
+      box(0, x, top + 10, 5, 16); box(0, x, top + 21, 9, 5); box(0, x + 21, top + 6, 5, 14); box(0, x + 17, top + 15, 9, 5);
+      for (let k = 6; k < h - 4; k += 9) { box(5, x + 16, top + k, 2, 2); }
+    }
+  }
+  function chicken() {
+    const flying = y > 0;
+    const top = ground - 36 - y;
+    const frame = state === 'run' && !flying ? Math.floor(step / 6) % 2 : 0;
+    sprite(BODY, 36, top);
+    sprite(LEGS[frame], 36, top + 27);
+    if (duck && !flying) sprite(HEAD, 74, top + 6);
+    else sprite(HEAD, 69, top - 15);
+    if (flying && Math.floor(step / 4) % 2) { box(0, 48, top + 2, 18, 4); box(5, 51, top - 3, 12, 5); }
+    if (!flying && state === 'run') { box(2, 30 - (step % 18), ground - 4, 4, 3); box(3, 20 - (step % 14), ground - 9, 3, 3); }
+  }
+  // Прямоугольники столкновений.
+  const hitbox = () => duck && y === 0
+    ? { x: 44, w: 44, bottom: 0, top: 30 }
+    : { x: 46, w: 36, bottom: y, top: y + 48 };
   function frame(now) {
     if (!canvas.isConnected) return;
     const k = Math.min(2.5, (now - last) / 16.7 || 1);
@@ -189,34 +241,45 @@ function runner(body) {
     if (state === 'run' && $('bsod').hidden) {
       step += k;
       const pace = 5 + Math.min(6, points / 250);
+      run += pace * k;
       y = Math.max(0, y + speed * k);
       speed = y ? speed - 0.62 * k : 0;
-      things.forEach((t) => { t.x -= pace * k; });
-      things = things.filter((t) => t.x > -60);
+      things.forEach((t) => { t.x -= (t.type === 'eagle' ? pace * 1.15 : pace) * k; });
+      things = things.filter((t) => t.x > -90);
       gap -= k;
       if (gap <= 0) {
-        things.push(Math.random() < 0.5 ? { type: 'disk', x: 600, w: 28, h: 30 } : { type: 'error', x: 600, w: 36, h: 44 });
-        gap = 55 + Math.random() * 55;
+        if (points > 60 && Math.random() < 0.3) {
+          // Низкий орёл: пригнись. Высокий пролетает над головой: не прыгай.
+          things.push({ type: 'eagle', x: W, w: 60, bottom: Math.random() < 0.7 ? 34 : 68, h: 24 });
+          gap = 80 + Math.random() * 40;
+        } else {
+          const count = Math.random() < 0.25 ? 2 : 1;
+          things.push({ type: 'cactus', x: W, w: count * 26, bottom: 0, h: 34 + Math.floor(Math.random() * 3) * 7, count });
+          gap = 58 + Math.random() * 55;
+        }
       }
       points += 0.2 * k;
-      if (things.some((t) => t.x < 72 && t.x + t.w > 44 && y < t.h - 4)) {
+      const me = hitbox();
+      if (things.some((t) => t.x + 6 < me.x + me.w && t.x + t.w - 6 > me.x && me.bottom < t.bottom + t.h - 4 && me.top > t.bottom + 4)) {
         state = 'over';
         record = Math.max(record, Math.floor(points));
         save('chatbot-99-record', record);
         play(sounds.error);
       }
     }
-    const sky = g.createLinearGradient(0, 0, 0, ground);
-    sky.addColorStop(0, '#1d8fe0'); sky.addColorStop(1, '#d9f7ff');
-    g.fillStyle = sky; g.fillRect(0, 0, 600, ground);
-    g.fillStyle = 'rgba(255,255,255,.45)';
-    for (const [bx, by, r] of [[120, 50, 18], [330, 80, 11], [520, 40, 24]]) { g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); }
-    box('#6fcb26', 0, ground, 600, 30); box('#2f8a1c', 0, ground, 600, 5);
-    things.forEach(thing);
-    hero();
-    g.font = '18px "Pixelify Sans", monospace'; g.fillStyle = '#fff'; g.textAlign = 'right';
-    g.fillText('Рекорд ' + record + '   Счёт ' + Math.floor(points), 590, 24);
-    if (state !== 'run') { g.textAlign = 'center'; g.fillStyle = '#0a246a'; g.fillText(state === 'over' ? 'Сбой! Нажми, чтобы начать заново' : 'Нажми, чтобы побежать', 300, 100); }
+    scenery();
+    for (const t of things) {
+      if (t.type === 'cactus') cactus(t);
+      else sprite(EAGLE[Math.floor(now / 160) % 2], t.x, ground - t.bottom - 24 - 6);
+    }
+    chicken();
+    g.font = '18px "Pixelify Sans", monospace'; g.fillStyle = C[0]; g.textAlign = 'right';
+    g.fillText('Рекорд ' + record + '   Счёт ' + Math.floor(points), 590, 22);
+    if (state !== 'run') {
+      box(5, 130, 80, 340, 34); box(0, 130, 114, 340, 3);
+      g.textAlign = 'center'; g.fillStyle = C[0];
+      g.fillText(state === 'over' ? 'Ко-ко... Нажми, чтобы заново' : 'Нажми, чтобы побежать', 300, 103);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -290,12 +353,81 @@ function chess(body) {
   reset();
 }
 
+let durakGame = null;
+function durak(body) {
+  const status = el('div', { className: 'lcd' });
+  const botRow = el('div', { className: 'cards' });
+  const info = el('div', { className: 'deckinfo' });
+  const table = el('div', { className: 'felt' });
+  const hand = el('div', { className: 'cards' });
+  const action = el('button', { className: 'btn go' });
+  const again = el('button', { className: 'btn', textContent: 'Новая игра', onclick: () => {
+    if (durakGame && !durakGame.over && !confirm('Начать заново? Эта партия пропадёт.')) return;
+    durakGame = Durak.create();
+    draw();
+    next();
+  } });
+  const face = (c) => el('span', { className: 'card' + ('♥♦'.includes(c.s) ? ' red' : '') }, el('b', { textContent: Durak.RANKS[c.r] }), el('i', { textContent: c.s + '\uFE0E' }));
+  function draw() {
+    const g = durakGame;
+    botRow.replaceChildren(...g.hands[1].map(() => el('span', { className: 'card back' })));
+    info.replaceChildren(el('span', { textContent: 'Колода: ' + g.deck.length + ' · Козырь ' + g.trump }), ...(g.deck.length ? [face(g.trumpCard)] : []));
+    table.replaceChildren(...g.table.map((p) => el('div', { className: 'pair' }, face(p.a), ...(p.d ? [face(p.d)] : []))));
+    hand.replaceChildren(...[...g.hands[0]].sort((a, b) => (a.s === g.trump) - (b.s === g.trump) || a.r - b.r).map((c) => {
+      const button = el('button', { className: 'pick', ariaLabel: Durak.RANKS[c.r] + c.s, disabled: !Durak.canPlay(g, 0, c), onclick: () => {
+        if (!Durak.play(g, 0, c)) return;
+        play(sounds.send);
+        draw();
+        next();
+      } }, face(c));
+      return button;
+    }));
+    const attacking = g.attacker === 0;
+    let label = '';
+    if (!g.over && attacking && g.taking) label = 'Пусть берёт';
+    else if (!g.over && attacking && g.table.length && !Durak.open(g)) label = 'Бито';
+    else if (!g.over && !attacking && Durak.open(g) && !g.taking) label = 'Взять';
+    action.hidden = !label;
+    action.textContent = label;
+    status.textContent = g.over ? { win: 'Победа! +10 токенов', lose: 'Ты в дураках', draw: 'Ничья' }[g.over]
+      : attacking ? (g.taking ? 'Бот берёт. Подкинь ещё' : g.table.length ? (Durak.open(g) ? 'Бот отбивается…' : 'Подкинь или нажми «Бито»') : 'Твой ход')
+        : Durak.open(g) ? 'Отбивайся' : 'Ходит бот…';
+  }
+  function settle() {
+    const g = durakGame;
+    if (!g.over || g.paid) return;
+    g.paid = true;
+    if (g.over === 'win') { addTokens(10); play(sounds.boot); }
+    if (g.over === 'lose') crash('Ты остался в дураках!', 'Игрок не отвечает.');
+  }
+  function next() {
+    const g = durakGame;
+    settle();
+    setTimeout(() => {
+      if (g !== durakGame || !table.isConnected) return;
+      if (Durak.bot(g)) { draw(); next(); }
+    }, 700);
+  }
+  action.onclick = () => {
+    const g = durakGame;
+    if (g.attacker === 0) Durak.finish(g, g.taking);
+    else g.taking = true;
+    draw();
+    next();
+  };
+  durakGame ??= Durak.create();
+  body.append(status, botRow, info, table, hand, el('div', { className: 'tools' }, action, again));
+  draw();
+  next();
+}
+
 const APPS = {
   computer: ['Мой компьютер', 340, computer],
   bin: ['Корзина', 380, bin],
   mines: ['Сапёр', 360, mines],
   runner: ['Бегун', 620, runner],
-  chess: ['Шахматы', 420, chess]
+  chess: ['Шахматы', 420, chess],
+  durak: ['Дурак', 460, durak]
 };
 const start = () => { $('menu').hidden = !$('menu').hidden; };
 document.querySelectorAll('[data-app]').forEach((b) => {
