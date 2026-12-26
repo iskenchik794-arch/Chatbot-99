@@ -20,10 +20,16 @@ export default async function handler(req, res) {
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'Пустой запрос' });
   }
-  const contents = messages.slice(-30).map((m) => ({
-    role: m && m.role === 'model' ? 'model' : 'user',
-    parts: [{ text: String((m && m.text) || '').slice(0, 8000) }]
-  })).filter((c) => c.parts[0].text);
+  const contents = messages.slice(-30).map((m) => {
+    const parts = [];
+    const text = String((m && m.text) || '').slice(0, 8000);
+    if (text) parts.push({ text });
+    const img = m && m.role !== 'model' && m.image;
+    if (img && ['image/jpeg', 'image/png', 'image/webp'].includes(img.type) && typeof img.data === 'string' && img.data.length < 4_000_000) {
+      parts.push({ inline_data: { mime_type: img.type, data: img.data } });
+    }
+    return { role: m && m.role === 'model' ? 'model' : 'user', parts };
+  }).filter((c) => c.parts.length);
   while (contents.length && contents[0].role !== 'user') contents.shift();
   if (!contents.length) return res.status(400).json({ error: 'Пустой запрос' });
 
