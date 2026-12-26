@@ -29,20 +29,29 @@ export default async function handler(req, res) {
 
   const id = MODELS.includes(model) ? model : MODELS[0];
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${id}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: PERSONAS[persona] || PERSONAS.friendly }] },
-        contents
-      })
-    });
-    const data = await r.json();
+    // При перегрузке (500/503) повторяем запрос, затем пробуем запасную модель.
+    const backup = MODELS.find((m) => m !== id);
+    let r, data;
+    for (const [attempt, name] of [id, id, backup].entries()) {
+      if (attempt) await new Promise((done) => setTimeout(done, 1500));
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${name}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: PERSONAS[persona] || PERSONAS.friendly }] },
+          contents
+        })
+      });
+      data = await r.json().catch(() => ({}));
+      if (r.status !== 500 && r.status !== 503) break;
+    }
     if (!r.ok) {
       console.error(r.status, data.error && data.error.message);
       const error = r.status === 429
         ? 'Лимит бесплатных запросов исчерпан. Попробуй позже или выбери другую модель.'
-        : `Gemini вернул ошибку ${r.status}. Подробности в логах Vercel.`;
+        : r.status === 503
+          ? 'Модели Gemini сейчас перегружены. Попробуй через пару минут.'
+          : `Gemini вернул ошибку ${r.status}. Подробности в логах Vercel.`;
       return res.status(r.status).json({ error });
     }
     const parts = data.candidates?.[0]?.content?.parts || [];
