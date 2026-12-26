@@ -15,6 +15,57 @@ function newChat() {
   render();
 }
 
+// Звуки синтезируются прямо в браузере, аудиофайлы не нужны.
+let audio;
+function play(notes) {
+  if (!$('sound').checked) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    for (const [freq, start, length] of notes) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const t = audio.currentTime + start;
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.12, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + length);
+    }
+  } catch {}
+}
+const sounds = {
+  boot: [[196, 0, 2.6], [392, 0.1, 1.2], [494, 0.35, 1.2], [587, 0.6, 1.4], [784, 0.95, 1.9], [988, 1.2, 1.7]],
+  send: [[660, 0, 0.12]],
+  answer: [[784, 0, 0.18], [1047, 0.12, 0.28]],
+  error: [[220, 0, 0.4], [156, 0.18, 0.6]]
+};
+
+let crashedAt = 0;
+function crash(message) {
+  $('bsod-text').textContent = message;
+  $('bsod').hidden = false;
+  $('bsod').focus();
+  crashedAt = Date.now();
+  play(sounds.error);
+}
+function recover() {
+  if (Date.now() - crashedAt < 600) return;
+  $('bsod').hidden = true;
+  $('input').focus();
+}
+$('bsod').onclick = recover;
+document.addEventListener('keydown', (e) => {
+  if (!$('bsod').hidden && !e.repeat) { e.preventDefault(); recover(); }
+}, true);
+window.addEventListener('error', (e) => crash(e.message));
+window.addEventListener('unhandledrejection', (e) => crash(String(e.reason)));
+$('start').onclick = () => { $('boot').hidden = true; play(sounds.boot); $('input').focus(); };
+$('start').focus();
+
 // Простое оформление ответа: блоки кода и жирный текст. HTML из ответа не выполняется.
 function format(el, text) {
   text.split('```').forEach((chunk, i) => {
@@ -44,6 +95,16 @@ function bubble(role, text, error) {
   body.className = 'txt';
   format(body, text);
   box.append(who, body);
+  if (role === 'model' && !error) {
+    const copy = document.createElement('button');
+    copy.className = 'copy';
+    copy.textContent = 'Копировать';
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = 'Скопировано'; }
+      catch { copy.textContent = 'Не получилось'; }
+    };
+    box.append(copy);
+  }
   row.append(box);
   $('log').append(row);
   $('log').scrollTop = $('log').scrollHeight;
@@ -81,6 +142,13 @@ async function send(text) {
   show('chat');
   render();
   setBusy(true);
+  play(sounds.send);
+  if (text === '/bsod') {
+    chat.messages.pop();
+    setBusy(false);
+    render();
+    return crash('Проверка синего экрана. Всё в порядке :)');
+  }
   try {
     let password = load('aero-pass', '');
     let res, data;
@@ -99,10 +167,11 @@ async function send(text) {
     chat.messages.push({ role: 'model', text: data.text });
     save('chatbot-99s', chats);
     render();
+    play(sounds.answer);
   } catch (e) {
     chat.messages.pop();
     render();
-    bubble('model', e.message, true);
+    crash(e.message);
     $('input').value = text;
   } finally {
     setBusy(false);
@@ -126,6 +195,8 @@ for (const id of ['model', 'persona']) {
   $(id).value = load('aero-' + id, $(id).value);
   $(id).onchange = () => save('aero-' + id, $(id).value);
 }
+$('sound').checked = load('aero-sound', true);
+$('sound').onchange = () => save('aero-sound', $('sound').checked);
 $('fx').checked = load('aero-fx', true);
 $('fx').onchange = () => { save('aero-fx', $('fx').checked); $('app').classList.toggle('off', !$('fx').checked); };
 $('fx').onchange();
