@@ -94,14 +94,14 @@ function format(el, text) {
   });
 }
 
-function bubble(role, text, error, image) {
+function bubble(role, text, error, image, via) {
   const row = document.createElement('div');
   row.className = 'row' + (role === 'user' ? ' me' : '');
   const box = document.createElement('div');
   box.className = 'msg' + (error ? ' err' : '');
   const who = document.createElement('div');
   who.className = 'who';
-  who.textContent = role === 'user' ? 'Ты' : 'Chatbot 99';
+  who.textContent = role === 'user' ? 'Ты' : 'Chatbot 99' + (via ? ' · ' + via : '');
   const body = document.createElement('div');
   body.className = 'txt';
   if (image) {
@@ -138,7 +138,7 @@ function render() {
   $('title').textContent = 'Chatbot 99 — ' + current.title;
   $('log').replaceChildren();
   bubble('model', 'Привет! Я твой помощник. О чём поговорим?');
-  current.messages.forEach((m) => bubble(m.role, m.text, false, m.image));
+  current.messages.forEach((m) => bubble(m.role, m.text, false, m.image, m.via));
 }
 
 const show = (view) => { $('app').dataset.view = view; };
@@ -190,7 +190,7 @@ async function send(text) {
       save('aero-pass', password);
     }
     if (!res.ok) throw new Error(data.error || 'Ошибка ' + res.status);
-    chat.messages.push({ role: 'model', text: data.text });
+    chat.messages.push({ role: 'model', text: data.text, via: data.by });
     addTokens(-1);
     save('chatbot-99s', chats);
     render();
