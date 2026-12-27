@@ -125,6 +125,17 @@ form{flex-wrap:wrap}textarea{flex-basis:100%;order:-1}#send{margin-left:auto}
 .deckinfo{display:flex;align-items:center;justify-content:center;gap:10px}
 .deckinfo .card{width:34px;height:48px}
 @media (max-width:860px){.icon{font-size:10px}.icon svg{width:26px;height:26px}}
+.side>.win{flex:none}
+.rules{padding-left:22px;margin:8px 0}
+.lcd.wrap{white-space:normal}
+.codein{font:inherit;font-size:32px;letter-spacing:12px;text-align:center;padding:8px;width:100%}
+.source{font:13px monospace;height:320px;resize:none;padding:8px;white-space:pre;flex:none}
+.ulabel{font-size:14px}
+.meter{height:16px;background:#fff;border:2px solid;border-color:#55606e #fff #fff #55606e;border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:repeating-linear-gradient(90deg,#3fae2a 0 8px,transparent 8px 10px)}
+.meter i.yellow{background:repeating-linear-gradient(90deg,#d99a00 0 8px,transparent 8px 10px)}
+.meter i.red{background:repeating-linear-gradient(90deg,#d23b2a 0 8px,transparent 8px 10px)}
+@media (max-width:860px){.task #clock{display:none}}
 </style>
 </head>
 <body>
@@ -182,11 +193,12 @@ form{flex-wrap:wrap}textarea{flex-basis:100%;order:-1}#send{margin-left:auto}
 <section class="win"><div class="bar"><span>Подсказки</span></div>
 <div class="pad"><button class="btn" data-idea="Придумай игру">Придумай игру</button><button class="btn" data-idea="Объясни простыми словами, как работает интернет">Объясни просто</button><button class="btn" data-idea="Помоги составить план дня">Составь план дня</button></div>
 </section>
+<section class="win"><div class="bar"><span>Лимиты на сегодня</span></div><div class="pad" id="usage"></div></section>
 </aside>
 </div>
 <div class="win" id="menu" hidden><div class="bar"><span>Chatbot 99</span></div><div class="pad"><button class="btn" data-app="computer">Мой компьютер</button><button class="btn" data-app="bin">Корзина</button><button class="btn" data-app="mines">Сапёр</button><button class="btn" data-app="runner">Бегун</button><button class="btn" data-app="chess">Шахматы</button><button class="btn" data-app="durak">Дурак</button><button class="btn go" data-new>+ Новый чат</button></div></div>
 <div id="windows"></div>
-<footer class="task"><button class="btn go" id="startmenu">Пуск</button><div style="padding:10px 14px;font-weight:700">Chatbot 99</div><div id="tokens" style="margin-left:auto;padding:10px 6px"></div><div id="clock" style="padding:10px 14px"></div></footer>
+<footer class="task"><button class="btn go" id="startmenu">Пуск</button><button class="btn" id="help">Справка</button><div style="padding:10px 14px;font-weight:700">Chatbot 99</div><div id="tokens" style="margin-left:auto;padding:10px 6px"></div><div id="clock" style="padding:10px 14px"></div></footer>
 <div class="bubbles" aria-hidden="true"><div class="rise" style="left: 3%; width: 90px; height: 90px; animation-duration: 15s; animation-delay: -2s; --y: 70%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 17%; width: 46px; height: 46px; animation-duration: 11s; animation-delay: -7s; --y: 40%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 29%; width: 70px; height: 70px; animation-duration: 18s; animation-delay: -13s; --y: 12%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 42%; width: 34px; height: 34px; animation-duration: 9s; animation-delay: -3s; --y: 82%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 55%; width: 110px; height: 110px; animation-duration: 21s; animation-delay: -9s; --y: 55%"><div class="bub" style="animation-delay: -0s"></div></div><div class="rise" style="left: 68%; width: 52px; height: 52px; animation-duration: 12s; animation-delay: -1s; --y: 25%"><div class="bub" style="animation-delay: -1s"></div></div><div class="rise" style="left: 79%; width: 84px; height: 84px; animation-duration: 16s; animation-delay: -11s; --y: 68%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 90%; width: 60px; height: 60px; animation-duration: 13s; animation-delay: -5s; --y: 8%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 95%; width: 38px; height: 38px; animation-duration: 10s; animation-delay: -8s; --y: 45%"><div class="bub" style="animation-delay: -2s"></div></div><div class="rise" style="left: 36%; width: 58px; height: 58px; animation-duration: 14s; animation-delay: -10s; --y: 30%"><div class="bub" style="animation-delay: -1s"></div></div></div>
 <div class="fx"></div><div class="glint"></div>
 </div>
@@ -196,5 +208,6 @@ form{flex-wrap:wrap}textarea{flex-basis:100%;order:-1}#send{margin-left:auto}
 <script src="app.js"></script>
 <script src="durak.js"></script>
 <script src="apps.js"></script>
+<script src="security.js"></script>
 </body>
 </html>
