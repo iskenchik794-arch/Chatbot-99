@@ -7,6 +7,7 @@ let chats = load('chatbot-99s', []);
 let current;
 let trash = load('chatbot-99-trash', []);
 let picture = null;
+let geminiOff = false; // проверка запасной модели, сбрасывается при обновлении страницы
 let tokens = load('chatbot-99-tokens', 30);
 function addTokens(n) {
   tokens = Math.max(0, tokens + n);
@@ -146,7 +147,7 @@ const show = (view) => { $('app').dataset.view = view; };
 function setBusy(on) {
   busy = on;
   $('send').disabled = on;
-  $('status').textContent = on ? 'Бот печатает…' : 'Готов';
+  $('status').textContent = on ? 'Бот печатает…' : geminiOff ? 'Готов · Gemini отключён для проверки' : 'Готов';
 }
 
 async function send(text) {
@@ -155,6 +156,17 @@ async function send(text) {
   const image = picture;
   if (!text && image) text = 'Что на этой картинке?';
   if (!text || busy) return;
+  const command = text.toLowerCase();
+  if (command === '/gemini-off' || command === '/gemini-on') {
+    geminiOff = command === '/gemini-off';
+    $('input').value = '';
+    setBusy(false);
+    show('chat');
+    bubble('model', geminiOff
+      ? 'Проверка включена: Gemini «отключён». Напиши что-нибудь, ответить должен Groq. Вернуть: /gemini-on'
+      : 'Gemini снова включён.', true);
+    return;
+  }
   if (tokens < 1 && text !== '/bsod') {
     $('status').textContent = 'Токены кончились. Выиграй в «Дурака», чтобы получить ещё';
     openWindow('durak', ...APPS.durak);
@@ -182,7 +194,7 @@ async function send(text) {
       res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-site-password': encodeURIComponent(password) },
-        body: JSON.stringify({ messages: lastImageOnly(chat.messages), model: $('model').value, persona: $('persona').value })
+        body: JSON.stringify({ messages: lastImageOnly(chat.messages), model: $('model').value, persona: $('persona').value, offline: geminiOff })
       });
       data = await res.json().catch(() => ({ error: 'Сервер не отвечает (' + res.status + ')' }));
       if (res.status !== 401 || attempt) break;
