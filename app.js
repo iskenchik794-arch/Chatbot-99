@@ -167,7 +167,7 @@ async function send(text) {
       : 'Gemini снова включён.', true);
     return;
   }
-  if (tokens < 1 && text !== '/bsod') {
+  if (tokens < 1 && !ownerPass && text !== '/bsod') {
     $('status').textContent = 'Токены кончились. Выиграй в «Дурака», чтобы получить ещё';
     openWindow('durak', ...APPS.durak);
     return;
@@ -193,7 +193,7 @@ async function send(text) {
     for (let attempt = 0; attempt < 2; attempt++) {
       res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-site-password': encodeURIComponent(password) },
+        headers: { 'Content-Type': 'application/json', 'x-site-password': encodeURIComponent(password), 'x-admin': ownerPass },
         body: JSON.stringify({ messages: lastImageOnly(chat.messages), model: $('model').value, persona: $('persona').value, offline: geminiOff })
       });
       data = await res.json().catch(() => ({ error: 'Сервер не отвечает (' + res.status + ')' }));
@@ -201,9 +201,17 @@ async function send(text) {
       password = prompt('Пароль от чата:') || '';
       save('aero-pass', password);
     }
+    if (data.code === 'limit') {
+      chat.messages.pop();
+      render();
+      $('input').value = text;
+      setPicture(image);
+      lockWindow(data.error + ' Обойти может только владелец.');
+      return;
+    }
     if (!res.ok) throw new Error(data.error || 'Ошибка ' + res.status);
     chat.messages.push({ role: 'model', text: data.text, via: data.by });
-    addTokens(-1);
+    if (!ownerPass) addTokens(-1);
     save('chatbot-99s', chats);
     render();
     play(sounds.answer);
@@ -215,6 +223,7 @@ async function send(text) {
     setPicture(image);
   } finally {
     setBusy(false);
+    refreshUsage();
   }
 }
 
