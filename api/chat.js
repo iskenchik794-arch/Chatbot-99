@@ -77,7 +77,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Нужен пароль' });
   }
 
-  const { messages, model, persona } = req.body || {};
+  const { messages, model, persona, offline } = req.body || {};
   if (!Array.isArray(messages)) return res.status(400).json({ error: 'Пустой запрос' });
   const history = messages.slice(-30).map((m) => ({
     role: m?.role === 'model' ? 'model' : 'user',
@@ -89,10 +89,14 @@ export default async function handler(req, res) {
 
   const system = PERSONAS[persona] || PERSONAS.friendly;
   const gemini = GEMINI.includes(model) ? model : GEMINI[0];
+  // Команда /gemini-off в чате имитирует отказ Gemini, чтобы проверить запасную модель.
+  const tryGemini = () => (offline === true
+    ? Promise.reject(new Error('Gemini отключён для проверки'))
+    : askGemini(gemini, system, history));
   // Сначала выбранная модель, потом запасная.
   const plan = model === 'groq'
-    ? [() => askGroq(system, history), () => askGemini(gemini, system, history)]
-    : [() => askGemini(gemini, system, history), () => askGroq(system, history)];
+    ? [() => askGroq(system, history), tryGemini]
+    : [tryGemini, () => askGroq(system, history)];
 
   const errors = [];
   for (const ask of plan) {
@@ -102,6 +106,11 @@ export default async function handler(req, res) {
       console.error(e.status || '', e.message);
       errors.push(e);
     }
+  }
+  if (offline === true) {
+    // Во время проверки показываем, что именно не так с Groq.
+    const groq = errors[model === 'groq' ? 0 : 1];
+    return res.status(502).json({ error: 'Проверка не прошла. Groq: ' + (groq.status ? 'ошибка ' + groq.status : groq.message) });
   }
   const limit = errors.some((e) => e.status === 429);
   return res.status(limit ? 429 : 502).json({
